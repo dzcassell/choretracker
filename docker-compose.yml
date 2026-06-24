@@ -3,7 +3,7 @@ services:
     build: .
     container_name: choretracker
     ports:
-      - "5000:5000"
+      - "8666:8666"
     volumes:
       - choretracker-data:/data
     environment:

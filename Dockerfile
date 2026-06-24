@@ -13,7 +13,7 @@ COPY templates ./templates
 VOLUME ["/data"]
 ENV CHORETRACKER_DB=/data/choretracker.db
 
-EXPOSE 5000
+EXPOSE 8666
 
 # Run with gunicorn in production. One worker keeps the SQLite access simple.
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "app:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8666", "--workers", "1", "app:app"]

@@ -36,7 +36,7 @@ cd choretracker
 docker compose up -d --build
 ```
 
-Then open `http://<host-ip>:5000`.
+Then open `http://<host-ip>:8666`.
 
 To update after pulling new changes:
 
@@ -65,7 +65,7 @@ pip install -r requirements.txt
 CHORETRACKER_DB=./choretracker.db python app.py
 ```
 
-Open `http://localhost:5000`.
+Open `http://localhost:8666`.
 
 ## Configuration
 
