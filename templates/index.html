@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChoreTracker</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --ink: #e2e8f0; --muted: #94a3b8;
+      --accent: #38bdf8; --good: #22c55e; --bad: #ef4444; --star: #facc15;
+      --line: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--ink); line-height: 1.5;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 1.5rem; background: var(--card); border-bottom: 1px solid var(--line);
+    }
+    header h1 { margin: 0; font-size: 1.4rem; }
+    header h1 span { color: var(--accent); }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 1.5rem; }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 1.25rem; margin-bottom: 1.25rem;
+    }
+    .summary { display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: baseline; }
+    .summary .big { font-size: 2rem; font-weight: 700; color: var(--good); }
+    .muted { color: var(--muted); }
+    .gear-btn, button.link {
+      background: none; border: none; color: var(--ink); cursor: pointer; font-size: 1.5rem;
+    }
+    .btn {
+      display: inline-block; border: none; border-radius: 8px; padding: 0.5rem 0.9rem;
+      font-size: 0.9rem; cursor: pointer; background: var(--accent); color: #06283d;
+      font-weight: 600;
+    }
+    .btn.secondary { background: var(--line); color: var(--ink); }
+    .btn.danger { background: var(--bad); color: #fff; }
+    .btn.small { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+    input, textarea, select {
+      width: 100%; padding: 0.5rem; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--bg); color: var(--ink); font-size: 0.95rem; font-family: inherit;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 0.6rem 0 0.2rem; }
+    .row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .row > div { flex: 1; min-width: 140px; }
+    .chore {
+      border: 1px solid var(--line); border-radius: 10px; padding: 1rem; margin-bottom: 0.75rem;
+    }
+    .chore.complete { opacity: 0.85; border-color: #14532d; }
+    .chore h3 { margin: 0 0 0.25rem; }
+    .chore .meta { font-size: 0.85rem; color: var(--muted); }
+    .badge {
+      display: inline-block; font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: 999px;
+      font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .badge.open { background: #422006; color: #fbbf24; }
+    .badge.complete { background: #052e16; color: #4ade80; }
+    .stars { color: var(--star); letter-spacing: 2px; }
+    .stars .empty { color: var(--line); }
+    .payout { color: var(--good); font-weight: 600; }
+    .actions { margin-top: 0.75rem; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+    .flash { padding: 0.6rem 1rem; border-radius: 8px; margin-bottom: 0.75rem; }
+    .flash.success { background: #052e16; color: #4ade80; }
+    .flash.error { background: #450a0a; color: #fca5a5; }
+    details summary { cursor: pointer; font-weight: 600; }
+    .hidden { display: none; }
+    form.inline { display: inline; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Chore<span>Tracker</span></h1>
+    <div>
+      {% if is_boss %}
+        <span class="muted" style="margin-right:.5rem;">boss mode</span>
+        <form class="inline" method="post" action="{{ url_for('logout') }}">
+          <button class="btn secondary small" type="submit">Lock</button>
+        </form>
+      {% else %}
+        <button class="gear-btn" title="Boss settings"
+                onclick="document.getElementById('boss-login').classList.toggle('hidden')">⚙️</button>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="wrap">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <!-- Boss login -->
+    {% if not is_boss %}
+    <div id="boss-login" class="card hidden">
+      <form method="post" action="{{ url_for('login') }}" class="row" style="align-items:flex-end;">
+        <div>
+          <label for="password">Boss password</label>
+          <input type="password" id="password" name="password" autocomplete="current-password">
+        </div>
+        <div style="flex:0;">
+          <button class="btn" type="submit">Unlock</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <!-- Summary -->
+    <div class="card summary">
+      <div>
+        <div class="muted">Tracking</div>
+        <div class="big" style="color:var(--accent);">{{ settings.person_name }}</div>
+      </div>
+      <div>
+        <div class="muted">Total earned</div>
+        <div class="big">${{ '%.2f'|format(total_earned) }}</div>
+      </div>
+      <div>
+        <div class="muted">Open chores</div>
+        <div class="big" style="color:var(--ink);">{{ open_count }}</div>
+      </div>
+      <div>
+        <div class="muted">Pay rate</div>
+        <div class="big" style="color:var(--ink);">${{ '%.2f'|format(settings.pay_rate) }}/hr</div>
+      </div>
+    </div>
+
+    <!-- Boss config (gear tab) -->
+    {% if is_boss %}
+    <div class="card">
+      <details open>
+        <summary>⚙️ Configuration</summary>
+        <form method="post" action="{{ url_for('update_settings') }}">
+          <div class="row">
+            <div>
+              <label for="person_name">Person being tracked</label>
+              <input id="person_name" name="person_name" value="{{ settings.person_name }}">
+            </div>
+            <div>
+              <label for="pay_rate">Pay rate ($/hour)</label>
+              <input id="pay_rate" name="pay_rate" type="number" step="0.01" min="0"
+                     value="{{ '%.2f'|format(settings.pay_rate) }}">
+            </div>
+            <div>
+              <label for="new_password">New boss password (optional)</label>
+              <input id="new_password" name="new_password" type="password"
+                     placeholder="leave blank to keep current">
+            </div>
+          </div>
+          <div style="margin-top:0.9rem;">
+            <button class="btn" type="submit">Save settings</button>
+          </div>
+        </form>
+      </details>
+    </div>
+
+    <!-- Add chore -->
+    <div class="card">
+      <details>
+        <summary>➕ Add a chore</summary>
+        <form method="post" action="{{ url_for('add_chore') }}">
+          <label for="title">Title</label>
+          <input id="title" name="title" required>
+          <label for="description">Description</label>
+          <textarea id="description" name="description" rows="2"></textarea>
+          <label for="est_hours">Estimated time to complete (hours)</label>
+          <input id="est_hours" name="est_hours" type="number" step="0.25" min="0" value="1">
+          <div style="margin-top:0.9rem;">
+            <button class="btn" type="submit">Add chore</button>
+          </div>
+        </form>
+      </details>
+    </div>
+    {% endif %}
+
+    <!-- Chore list -->
+    <h2 style="margin:1.5rem 0 0.75rem;">Chores</h2>
+    {% if not chores %}
+      <p class="muted">No chores yet.{% if is_boss %} Add one above.{% endif %}</p>
+    {% endif %}
+
+    {% for c in chores %}
+    <div class="chore {{ c.status }}">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem;">
+        <div>
+          <h3>{{ c.title }}</h3>
+          {% if c.description %}<div>{{ c.description }}</div>{% endif %}
+          <div class="meta">
+            Est. {{ '%g'|format(c.est_hours) }} hr ·
+            potential ${{ '%.2f'|format(settings.pay_rate * c.est_hours) }}
+          </div>
+        </div>
+        <span class="badge {{ c.status }}">{{ c.status }}</span>
+      </div>
+
+      {% if c.status == 'complete' %}
+        <div style="margin-top:0.5rem;">
+          {% if c.stars %}
+            <span class="stars">
+              {% for i in range(1,6) %}{% if i <= c.stars %}★{% else %}<span class="empty">★</span>{% endif %}{% endfor %}
+            </span>
+            <span class="payout">earned ${{ '%.2f'|format(c.payout) }}</span>
+          {% else %}
+            <span class="muted">Not graded yet — earns $0 until graded.</span>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      {% if is_boss %}
+      <div class="actions">
+        {% if c.status == 'open' %}
+          <form class="inline" method="post" action="{{ url_for('complete_chore', chore_id=c.id) }}">
+            <select name="stars" class="btn small" style="width:auto; background:var(--card);">
+              <option value="">Grade later</option>
+              <option value="5">★★★★★</option>
+              <option value="4">★★★★</option>
+              <option value="3">★★★</option>
+              <option value="2">★★</option>
+              <option value="1">★</option>
+            </select>
+            <button class="btn small" type="submit">Mark complete</button>
+          </form>
+        {% else %}
+          <form class="inline" method="post" action="{{ url_for('grade_chore', chore_id=c.id) }}">
+            <select name="stars" class="btn small" style="width:auto; background:var(--card);">
+              <option value="5" {{ 'selected' if c.stars==5 }}>★★★★★</option>
+              <option value="4" {{ 'selected' if c.stars==4 }}>★★★★</option>
+              <option value="3" {{ 'selected' if c.stars==3 }}>★★★</option>
+              <option value="2" {{ 'selected' if c.stars==2 }}>★★</option>
+              <option value="1" {{ 'selected' if c.stars==1 }}>★</option>
+            </select>
+            <button class="btn small secondary" type="submit">Save grade</button>
+          </form>
+          <form class="inline" method="post" action="{{ url_for('reopen_chore', chore_id=c.id) }}">
+            <button class="btn small secondary" type="submit">Reopen</button>
+          </form>
+        {% endif %}
+        <form class="inline" method="post" action="{{ url_for('delete_chore', chore_id=c.id) }}"
+              onsubmit="return confirm('Delete this chore?');">
+          <button class="btn small danger" type="submit">Delete</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</body>
+</html>

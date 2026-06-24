@@ -1,0 +1,15 @@
+services:
+  choretracker:
+    build: .
+    container_name: choretracker
+    ports:
+      - "5000:5000"
+    volumes:
+      - choretracker-data:/data
+    environment:
+      # CHANGE THIS to a long random string in production.
+      - SECRET_KEY=please-change-this-secret-key
+    restart: unless-stopped
+
+volumes:
+  choretracker-data:
